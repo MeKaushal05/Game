@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Space Dodger — Logic Unit Tests</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='16,2 28,28 16,22 4,28' fill='%2322d3ee'/></svg>">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070914;
+      --card: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --pass: #22c55e;
+      --fail: #ef4444;
+      --accent: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1.25rem;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #131b3a 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+    .summary {
+      font-weight: 700;
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    .summary.all-pass {
+      color: var(--pass);
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .summary.has-fail {
+      color: var(--fail);
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .group {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+    }
+    .group-title {
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+    }
+    .test-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      font-size: 0.92rem;
+    }
+    .test-row:last-child { border-bottom: none; }
+    .badge {
+      flex-shrink: 0;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      letter-spacing: 0.05em;
+    }
+    .badge.pass {
+      color: var(--pass);
+      background: rgba(34, 197, 94, 0.14);
+    }
+    .badge.fail {
+      color: var(--fail);
+      background: rgba(239, 68, 68, 0.14);
+    }
+    .error-detail {
+      color: #fca5a5;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.82rem;
+      margin-top: 0.35rem;
+    }
+    .back-link {
+      display: inline-block;
+      margin-top: 0.5rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .back-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SPACE DODGER — LOGIC TEST SUITE</h1>
+        <a class="back-link" href="index.html">← Back to Space Dodger</a>
+      </div>
+      <div id="summary" class="summary">Running tests...</div>
+    </header>
+    <main id="results"></main>
+  </div>
+
+  <script src="logic.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var L = window.SpaceDodgerLogic;
+      var groups = [];
+      var currentGroup = null;
+
+      function describe(title, fn) {
+        currentGroup = { title: title, tests: [] };
+        groups.push(currentGroup);
+        fn();
+      }
+
+      function it(name, fn) {
+        try {
+          fn();
+          currentGroup.tests.push({ name: name, pass: true });
+        } catch (err) {
+          currentGroup.tests.push({ name: name, pass: false, error: err && err.message ? err.message : String(err) });
+        }
+      }
+
+      function assert(cond, msg) {
+        if (!cond) {
+          throw new Error(msg || 'Assertion failed');
+        }
+      }
+
+      function assertEqual(actual, expected, msg) {
+        if (actual !== expected) {
+          throw new Error((msg || 'Expected equality') + ': got ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
+        }
+      }
+
+      function assertClose(actual, expected, eps, msg) {
+        if (Math.abs(actual - expected) > eps) {
+          throw new Error((msg || 'Expected close values') + ': got ' + actual + ', expected ' + expected);
+        }
+      }
+
+      // Deterministic PRNG for reproducible spawn tests
+      function makeRng(seed) {
+        var s = seed >>> 0;
+        return function () {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+
+      function makeSquareAsteroid(x, y, halfSize) {
+        return {
+          x: x,
+          y: y,
+          radius: halfSize,
+          maxRadius: halfSize * 1.42,
+          angle: 0,
+          shape: [
+            { x: -halfSize, y: -halfSize },
+            { x: halfSize, y: -halfSize },
+            { x: halfSize, y: halfSize },
+            { x: -halfSize, y: halfSize },
+          ],
+        };
+      }
+
+      // --- Collision Detection Tests ---
+      describe('Collision Detection', function () {
+        it('detects direct center impact between ship and polygon asteroid', function () {
+          var ship = { x: 200, y: 600, bankAngle: 0 };
+          var asteroid = makeSquareAsteroid(200, 600, 22);
+          var res = L.checkShipAsteroidCollision(ship, asteroid);
+          assert(res.hit === true, 'Direct overlap should register a hit');
+          assertEqual(res.minClearance, 0, 'Hit clearance should be 0');
+        });
+
+        it('detects wing hitbox contact accurately', function () {
+          var ship = { x: 200, y: 600, bankAngle: 0 };
+          // Ship wing circle is at x = 190, y = 609, r = 5.5 -> left edge ~184.5
+          var asteroid = makeSquareAsteroid(173, 609, 14); // right edge at 187 -> overlaps wing
+          var res = L.checkShipAsteroidCollision(ship, asteroid);
+          assert(res.hit === true, 'Wing overlap should register a hit');
+        });
+
+        it('treats near-miss outside ship hull as miss with positive clearance', function () {
+          var ship = { x: 200, y: 600, bankAngle: 0 };
+          // Ship core right edge ~210.2, wing right edge ~215.5
+          var asteroid = makeSquareAsteroid(248, 602, 16); // left edge at 232 -> clearance ~16..21
+          var res = L.checkShipAsteroidCollision(ship, asteroid);
+          assert(res.hit === false, 'Near-miss should not trigger collision');
+          assert(res.minClearance > 0 && res.minClearance <= L.CONFIG.NEAR_MISS_MARGIN,
+            'Clearance (' + res.minClearance + ') should lie within near-miss threshold');
+        });
+
+        it('returns false and large clearance for distant asteroids', function () {
+          var ship = { x: 200, y: 600, bankAngle: 0 };
+          var asteroid = makeSquareAsteroid(420, 120, 30);
+          var res = L.checkShipAsteroidCollision(ship, asteroid);
+          assert(res.hit === false, 'Distant asteroid must not hit');
+          assert(res.minClearance > L.CONFIG.NEAR_MISS_MARGIN, 'Distant asteroid should not be near-miss');
+        });
+
+        it('respects invincibility and shield hit resolution', function () {
+          var ignored = L.resolveHit({ lives: 3, shieldTimer: 0, invincibleTimer: 0.8 });
+          assertEqual(ignored.outcome, 'ignored');
+          assertEqual(ignored.lives, 3);
+
+          var shielded = L.resolveHit({ lives: 3, shieldTimer: 5.0, invincibleTimer: 0 });
+          assertEqual(shielded.outcome, 'shield_absorbed');
+          assertEqual(shielded.lives, 3);
+          assertEqual(shielded.resetCombo, false);
+
+          var hurt = L.resolveHit({ lives: 2, shieldTimer: 0, invincibleTimer: 0 });
+          assertEqual(hurt.outcome, 'life_lost');
+          assertEqual(hurt.lives, 1);
+          assertEqual(hurt.resetCombo, true);
+          assert(hurt.invincibleTimer > 0, 'Should grant post-hit invincibility');
+
+          var over = L.resolveHit({ lives: 1, shieldTimer: 0, invincibleTimer: 0 });
+          assertEqual(over.outcome, 'game_over');
+          assertEqual(over.lives, 0);
+        });
+      });
+
+      // --- Scoring & Combo Tests ---
+      describe('Scoring & Combo Multiplier', function () {
+        it('accumulates survival score proportionally to delta time and multiplier', function () {
+          var s1 = L.addSurvivalScore(0, 1.0, 1.0);
+          assertClose(s1, L.CONFIG.SURVIVAL_POINTS_PER_SEC, 1e-6, '1x for 1s');
+          var s2 = L.addSurvivalScore(100, 0.5, 3.0);
+          assertClose(s2, 100 + L.CONFIG.SURVIVAL_POINTS_PER_SEC * 1.5, 1e-6, '3x for 0.5s');
+        });
+
+        it('scales combo multiplier smoothly across streak thresholds and caps at 5x', function () {
+          assertEqual(L.getComboInfo(0).multiplier, 1.0);
+          assertEqual(L.getComboInfo(4).multiplier, 1.5);
+          assertEqual(L.getComboInfo(10).multiplier, 2.0);
+          assertEqual(L.getComboInfo(18).multiplier, 3.0);
+          assertEqual(L.getComboInfo(28).multiplier, 4.0);
+          assertEqual(L.getComboInfo(40).multiplier, 5.0);
+          assertEqual(L.getComboInfo(999).multiplier, 5.0);
+          assertEqual(L.getComboInfo(999).isMax, true);
+        });
+
+        it('calculates near-miss and bonus star points with multiplier', function () {
+          assertEqual(L.calculateBonusPoints(L.CONFIG.NEAR_MISS_BASE_POINTS, 2.0), 60);
+          assertEqual(L.calculateBonusPoints(L.CONFIG.BONUS_STAR_BASE_POINTS, 3.0), 450);
+        });
+      });
+
+      // --- Difficulty Curve Tests ---
+      describe('Difficulty Curve', function () {
+        it('ramps speed and spawn rate monotonically over elapsed time', function () {
+          var d0 = L.getDifficultyParams(0, 460);
+          var d15 = L.getDifficultyParams(15, 460);
+          var d45 = L.getDifficultyParams(45, 460);
+          var d120 = L.getDifficultyParams(120, 460);
+
+          assert(d15.minSpeed > d0.minSpeed && d45.minSpeed > d15.minSpeed && d120.minSpeed > d45.minSpeed,
+            'minSpeed must ramp monotonically');
+          assert(d15.maxSpeed > d0.maxSpeed && d45.maxSpeed > d15.maxSpeed && d120.maxSpeed > d45.maxSpeed,
+            'maxSpeed must ramp monotonically');
+          assert(d15.spawnInterval < d0.spawnInterval && d45.spawnInterval < d15.spawnInterval,
+            'spawnInterval must tighten smoothly');
+        });
+
+        it('caps speed, spawn rate, and active asteroids at extreme survival times', function () {
+          var d600 = L.getDifficultyParams(600, 460);
+          var d3000 = L.getDifficultyParams(3000, 460);
+
+          assert(d3000.maxSpeed <= 471, 'maxSpeed must remain strictly capped');
+          assert(d3000.spawnInterval >= 0.11, 'spawnInterval must stay above floor');
+          assert(d3000.maxActiveAsteroids <= 44, 'maxActiveAsteroids must remain capped');
+          assertClose(d600.progress, 1.0, 0.001, 'Curve saturates cleanly');
+        });
+      });
+
+      // --- Spawn Limits & Fairness Tests ---
+      describe('Spawn Limits & Corridor Fairness', function () {
+        it('respects maxActiveAsteroids cap', function () {
+          var rng = makeRng(42);
+          var width = 460;
+          var params = L.getDifficultyParams(0, width);
+          var active = [];
+          for (var i = 0; i < params.maxActiveAsteroids; i++) {
+            active.push({ x: 50 + i * 40, y: 400, radius: 20, maxRadius: 22 });
+          }
+          var extra = L.spawnAsteroid(active, 0, width, 230, rng);
+          assertEqual(extra, null, 'Should return null once active cap is reached');
+        });
+
+        it('blocks spawns that would seal the entire upper horizontal corridor', function () {
+          var width = 460;
+          // Place large boulders leaving only one ~90px open gap around x=230
+          var topRow = [
+            { x: 50, y: 40, radius: 50, maxRadius: 50 },   // [0..100]
+            { x: 140, y: 40, radius: 45, maxRadius: 45 },  // [95..185]
+            { x: 325, y: 40, radius: 45, maxRadius: 45 },  // [280..370]
+            { x: 415, y: 40, radius: 50, maxRadius: 50 },  // [365..460]
+          ];
+          // Gap is [185..280] = 95px. Spawning at x=232 with r=30 would shrink gap below ~80px!
+          var blocked = L.isSpawnFair(232, 30, topRow, width);
+          assertEqual(blocked, false, 'Must reject spawn that closes the last navigable corridor');
+        });
+
+        it('never produces an impassable wall across 200 simulated spawns', function () {
+          var rng = makeRng(1337);
+          var width = 460;
+          var active = [];
+          for (var i = 0; i < 200; i++) {
+            // Simulate asteroids drifting down slightly between attempts
+            for (var j = active.length - 1; j >= 0; j--) {
+              active[j].y += 28;
+              if (active[j].y > 220) {
+                active.splice(j, 1);
+              }
+            }
+            var spawned = L.spawnAsteroid(active, 60, width, 230, rng);
+            if (spawned) {
+              active.push(spawned);
+              assert(L.isSpawnFair(spawned.x, spawned.maxRadius, active.slice(0, -1), width),
+                'Every accepted spawn must preserve a passable lane');
+            }
+          }
+        });
+      });
+
+      // --- Viewport & Storage Safety Tests ---
+      describe('Responsive Metrics & Storage Resilience', function () {
+        it('maintains minimum logical playfield dimensions on portrait phones and desktops', function () {
+          var mobile = L.computeViewportMetrics(375, 667);
+          assert(mobile.logicalWidth >= 460 - 1e-6, 'Mobile logicalWidth >= 460');
+          assert(mobile.logicalHeight >= 740 - 1e-6, 'Mobile logicalHeight >= 740');
+
+          var desktop = L.computeViewportMetrics(1440, 900);
+          assert(desktop.logicalWidth >= 460 - 1e-6, 'Desktop logicalWidth >= 460');
+          assert(desktop.logicalHeight >= 740 - 1e-6, 'Desktop logicalHeight >= 740');
+        });
+
+        it('handles storage read/write without throwing errors', function () {
+          var score = L.loadHighScore();
+          assert(typeof score === 'number' && score >= 0, 'loadHighScore returns non-negative number');
+        });
+      });
+
+      // Render test output
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var total = 0;
+      var passed = 0;
+
+      groups.forEach(function (group) {
+        var card = document.createElement('section');
+        card.className = 'group';
+        var header = document.createElement('div');
+        header.className = 'group-title';
+        header.textContent = group.title;
+        card.appendChild(header);
+
+        group.tests.forEach(function (test) {
+          total += 1;
+          if (test.pass) passed += 1;
+          var row = document.createElement('div');
+          row.className = 'test-row';
+          var left = document.createElement('div');
+          left.textContent = test.name;
+          if (!test.pass && test.error) {
+            var errEl = document.createElement('div');
+            errEl.className = 'error-detail';
+            errEl.textContent = test.error;
+            left.appendChild(errEl);
+          }
+          var badge = document.createElement('span');
+          badge.className = 'badge ' + (test.pass ? 'pass' : 'fail');
+          badge.textContent = test.pass ? 'PASS' : 'FAIL';
+          row.appendChild(left);
+          row.appendChild(badge);
+          card.appendChild(row);
+        });
+
+        resultsEl.appendChild(card);
+      });
+
+      summaryEl.textContent = passed + ' / ' + total + ' TESTS PASSED';
+      summaryEl.className = 'summary ' + (passed === total ? 'all-pass' : 'has-fail');
+      document.title = (passed === total ? 'PASS' : 'FAIL') + ' (' + passed + '/' + total + ') — Space Dodger Tests';
+    })();
+  </script>
+</body>
+</html>
