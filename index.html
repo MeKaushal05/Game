@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="Space Dodger: a fast neon arcade game you can play right in your browser.">
+  <meta name="theme-color" content="#050814">
+  <title>Space Dodger — Arcade Browser Game</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='16,2 28,28 16,22 4,28' fill='%2322d3ee'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <canvas id="gameCanvas" aria-label="Space Dodger game canvas"></canvas>
+
+    <!-- In-Game Heads-Up Display -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="stat-block">
+          <span class="stat-label">SCORE</span>
+          <div class="score-row">
+            <span id="scoreValue" class="score-value">0</span>
+            <span id="comboBadge" class="combo-badge">1x</span>
+          </div>
+          <div class="combo-track" aria-hidden="true">
+            <div id="comboFill" class="combo-fill"></div>
+          </div>
+        </div>
+        <div class="best-pill">
+          <span class="best-label">BEST</span>
+          <span id="hudBestValue" class="best-value">0</span>
+        </div>
+      </div>
+
+      <div id="powerupsHud" class="hud-center" aria-label="Active power-ups"></div>
+
+      <div class="hud-right">
+        <div id="livesDisplay" class="lives-display" aria-label="Lives remaining"></div>
+        <div class="hud-actions">
+          <button id="muteBtn" class="icon-btn" type="button" title="Mute / Unmute (M)" aria-label="Toggle sound">
+            <svg id="soundOnIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <button id="pauseBtn" class="icon-btn" type="button" title="Pause (P or Esc)" aria-label="Pause game">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="9" y1="5" x2="9" y2="19"></line>
+              <line x1="15" y1="5" x2="15" y2="19"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Title Screen Overlay -->
+    <section id="titleScreen" class="overlay" aria-label="Title screen">
+      <div class="panel panel-title">
+        <div class="panel-top-row">
+          <span class="eyebrow">NEON ARCADE SURVIVAL</span>
+          <button id="titleMuteBtn" class="icon-btn icon-btn-sm" type="button" title="Toggle Sound (M)" aria-label="Toggle sound">
+            <span id="titleMuteLabel">SFX ON</span>
+          </button>
+        </div>
+
+        <h1 class="game-title">SPACE DODGER</h1>
+        <p class="tagline">Weave through jagged asteroid storms, nail near-misses for combo multipliers, and survive the void.</p>
+
+        <div class="title-best">
+          <span>HIGH SCORE</span>
+          <strong id="titleBestValue">0</strong>
+        </div>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <h2>CONTROLS</h2>
+            <ul class="legend-list">
+              <li><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd><span>Steer ship</span></li>
+              <li><kbd>Drag</kbd><span>Mouse or touch steer</span></li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause mission</span></li>
+              <li><kbd>M</kbd><span>Mute audio</span></li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h2>POWER-UPS</h2>
+            <ul class="legend-list powerup-legend">
+              <li><span class="dot dot-shield"></span><strong>Shield</strong><span>Absorbs 1 hit</span></li>
+              <li><span class="dot dot-slowmo"></span><strong>Slow-Mo</strong><span>Slows asteroids</span></li>
+              <li><span class="dot dot-magnet"></span><strong>Magnet</strong><span>Pulls stars &amp; orbs</span></li>
+              <li><span class="dot dot-star"></span><strong>Bonus Star</strong><span>Instant combo pts</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <button id="startBtn" class="primary-btn" type="button">LAUNCH SHIP</button>
+        <p class="prompt-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to start</p>
+      </div>
+    </section>
+
+    <!-- Pause Screen Overlay -->
+    <section id="pauseScreen" class="overlay hidden" aria-label="Paused">
+      <div class="panel panel-compact">
+        <span class="eyebrow">SYSTEMS ON HOLD</span>
+        <h2 class="overlay-heading">PAUSED</h2>
+        <p id="pauseReason" class="overlay-sub">Take a breather, pilot.</p>
+        <div class="btn-stack">
+          <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+          <button id="pauseRestartBtn" class="secondary-btn" type="button">RESTART RUN</button>
+          <button id="pauseMuteBtn" class="secondary-btn" type="button">SOUND: ON</button>
+        </div>
+        <p class="prompt-hint">Press <kbd>P</kbd>, <kbd>Esc</kbd>, or <kbd>Space</kbd> to resume</p>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverScreen" class="overlay hidden" aria-label="Game over">
+      <div class="panel panel-compact">
+        <span class="eyebrow eyebrow-danger">HULL BREACHED</span>
+        <h2 class="overlay-heading">GAME OVER</h2>
+        <div id="newBestBanner" class="new-best-banner hidden">NEW HIGH SCORE!</div>
+
+        <div class="results-grid">
+          <div class="result-cell">
+            <span>FINAL SCORE</span>
+            <strong id="finalScoreValue" class="accent-cyan">0</strong>
+          </div>
+          <div class="result-cell">
+            <span>BEST SCORE</span>
+            <strong id="finalBestValue" class="accent-gold">0</strong>
+          </div>
+          <div class="result-cell">
+            <span>SURVIVED</span>
+            <strong id="finalTimeValue">0.0s</strong>
+          </div>
+          <div class="result-cell">
+            <span>PEAK COMBO</span>
+            <strong id="finalComboValue">1x</strong>
+          </div>
+        </div>
+
+        <button id="restartBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+        <p class="prompt-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to play again</p>
+      </div>
+    </section>
+
+    <!-- Mobile / Touch On-Screen Steering Controls -->
+    <div id="touchControls" class="touch-controls hidden" aria-label="Touch steering controls">
+      <button id="touchLeftBtn" class="touch-pad" type="button" aria-label="Move Left">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+      <div class="touch-hint">DRAG ANYWHERE OR TAP ARROWS</div>
+      <button id="touchRightBtn" class="touch-pad" type="button" aria-label="Move Right">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script defer src="logic.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>
